@@ -1,0 +1,7 @@
+/*
+!/.gitignore
+!/README.md
+!/template/
+/template/*
+!/template/brief.md
+!/template/storyboard.md
