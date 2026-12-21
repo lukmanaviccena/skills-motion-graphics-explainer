@@ -1,0 +1,10 @@
+{
+  "name": "studio-suara",
+  "private": true,
+  "dependencies": {
+    "remotion": "4.0.550",
+    "@remotion/cli": "4.0.550",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}
