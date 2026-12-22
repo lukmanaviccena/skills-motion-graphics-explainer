@@ -64,12 +64,12 @@ test -s src/words.json
 ```
 
 4. Cek timestamp {w,s,e} dan tanda baca. Perbaiki salah dengar berdasarkan rekaman. Jangkar harus ditemukan berurutan dengan jarak minimal 0,5 detik. Bila ada audio setelah kata terakhir, perpanjang tailSeconds agar tidak terpotong. Untuk revisi suara, arsipkan voice.mp3 dan words.json lama terlebih dahulu. Jangan gunakan words.json milik format landscape. Musik dan SFX sudah ada di komposisi, jangan campur master kedua.
-5. Jalankan perintah still untuk hook, tiap langkah, hasil dan CTA. Sesuaikan frame dengan detik jangkar dikali 24, periksa kartu, label panjang, centang dan subtitle di area aman. Setelah preview lolos, render ke work. Normalisasi bila perlu dan validasi sesuai FPS dan durasi vertikal.
+5. Setelah `src/words.json` ada, jalankan `npm run typecheck` dari `src/vertical`. Lalu jalankan perintah still untuk hook, tiap langkah, hasil dan CTA. Sesuaikan frame dengan detik jangkar dikali 24, periksa kartu, label panjang, centang dan subtitle di area aman. Setelah preview lolos, render ke work. Normalisasi bila perlu dan validasi sesuai FPS dan durasi vertikal.
 
 ```bash
 "$R" still src/index.ts TutorialExplainer "$Q/previews/r01/step.png" --frame=72 --browser-executable="$REMOTION_BROWSER_PATH" --gl=swangle
 "$R" render src/index.ts TutorialExplainer "$Q/work/r01/raw.mp4" --concurrency=1 --codec=h264 --gl=swangle --browser-executable="$REMOTION_BROWSER_PATH"
-ffmpeg -n -v error -i "$Q/work/r01/raw.mp4" -c:v copy -af loudnorm=I=-16:TP=-1.5:LRA=9 -ar 48000 -c:a aac -b:a 160k -movflags +faststart "$Q/exports/r01/vertical.mp4"
+ffmpeg -n -v error -i "$Q/work/r01/raw.mp4" -c:v copy -af loudnorm=I=-14:TP=-1.5:LRA=9 -ar 48000 -c:a aac -b:a 160k -movflags +faststart "$Q/exports/r01/vertical.mp4"
 ```
 
 Gunakan `check.py --size 1080x1920 --fps 24 --seconds 900/24` dengan path MP4. Ganti 900 dengan jumlah frame target: bulatkan (akhir kata terakhir + tailSeconds) × 24. Lanjutkan ke pemeriksaan dan pengiriman.
@@ -88,7 +88,7 @@ export TMPDIR="$Q/work/r01"
 ```
 
 4. Cocokkan `lines` dengan audio dan naskah. Koreksi kata asing, singkatan, angka dan timestamp. Baris berisi pasangan `[detik, kata]` sejak awal video. Di mode compare, gunakan satu sumber timing terkoreksi untuk ketiga engine. Pastikan awal kata sesudah cuplikan tidak jatuh sebelum akhir cuplikan. Tampilkan 2–5 kata per grup, sorot kata aktif. Untuk jeda panjang, gunakan waktu akhir `words[].e` dari `speech.py` untuk menyembunyikan grup sebelum grup berikutnya. Gunakan waktu kata terakhir `voiceEnd` untuk menentukan akhir. Buat ulang jika audio berubah. Tanpa narasi, buat teks langkah manual dan hilangkan subtitle yang tidak dipakai.
-5. Siapkan `assets/master.wav` 48 kHz sepanjang video, berisi narasi, musik yang disetujui dan efek lokal. Turunkan musik di bawah suara, hentikan saat tes dengar. Tempatkan klik tepat saat aksi. Target sekitar −16 sampai −14 LUFS, true peak maksimal −1 dBTP. Ukur hasil akhir. Salin master ke `src/canvas/master.wav`, `src/remotion/public/master.wav` atau `src/hyperframes/master.wav` sesuai engine. Jangan gunakan audio atau transkrip contoh lama untuk brief baru.
+5. Siapkan `assets/master.wav` 48 kHz sepanjang video, berisi narasi, musik yang disetujui dan efek lokal. Turunkan musik di bawah suara, hentikan saat tes dengar. Tempatkan klik tepat saat aksi. Target −14 LUFS, true peak maksimal −1 dBTP; `check.py` mencetak keduanya. Salin master ke `src/canvas/master.wav`, `src/remotion/public/master.wav` atau `src/hyperframes/master.wav` sesuai engine. Jangan gunakan audio atau transkrip contoh lama untuk brief baru.
 
 ## Storyboard dan implementasi
 
@@ -100,7 +100,7 @@ Tulis `storyboard.md` dengan waktu mulai/akhir, kutipan jangkar, visual, aksi ku
 - Canvas: `primitives.js` untuk gaya dan objek, `scenes.js` untuk `starts`, `draw(t)`, subtitle, kursor dan perpindahan. Sesuaikan `index.html`, `render.mjs` dan penghitung progres bersama. Hindari sumber acak tanpa seed. Gunakan `puppeteer-core` lokal dan `REMOTION_BROWSER_PATH` terverifikasi, jangan browser internal.
 - Remotion: edit `index.jsx`, `Composition`, `Panel`, adegan dan caption. Hitung waktu dari `useCurrentFrame()` dan fps komposisi. Durasi frame = pembulatan durasi × fps. Gunakan `staticFile` untuk media lokal.
 - HyperFrames: edit `index.html`, `film.js`, `T`, `titles`, timeline dan durasi semua clip termasuk audio. Daftarkan satu timeline GSAP paused sebagai `window.__timelines.studio`. Elemen baru harus benar ketika timeline dilompat maju atau mundur. Gunakan `gsap.min.js` lokal. Cek `HYPERFRAMES_BROWSER_PATH` dan `PRODUCER_HEADLESS_SHELL_PATH` menunjuk shell resmi yang sama.
-- Pakai font lokal yang tersedia, kontras tinggi dan area aman minimal 5%. Pisahkan area judul, demonstrasi dan subtitle. Jaga urutan kursor bergerak, klik, respons UI. Jangan menutup kontrol dengan subtitle atau memotong teks. Setiap perubahan visual harus membantu menjelaskan narasi.
+- Pakai Poppins lokal (`vertical/public/fonts`, OFL; `project.sh` menyalinnya ke folder engine), kontras tinggi dan area aman minimal 5%. Pisahkan area judul, demonstrasi dan subtitle. Jaga urutan kursor bergerak, klik, respons UI. Jangan menutup kontrol dengan subtitle atau memotong teks. Setiap perubahan visual harus membantu menjelaskan narasi.
 
 ## Preview dan render
 

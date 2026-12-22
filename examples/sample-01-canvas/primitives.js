@@ -6,7 +6,7 @@ function box(x,y,w,h,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(x,y,w,h,
 function dot(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,pi*2);ctx.fill()}
 function line(x,y,u,v,c,w=2){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()}
 function txt(str,x,y,size,c=paper,weight=700,align='left',max=1800){
-  ctx.font=`${weight} ${size}px ${weight===500?'Consolas,monospace':weight>=900?'"Segoe UI Black",Arial,sans-serif':'"Segoe UI",Arial,sans-serif'}`;
+  ctx.font=`${weight} ${size}px ${weight===500?'Consolas,"DejaVu Sans Mono",monospace':'Poppins,Arial,sans-serif'}`;
   ctx.textAlign=align;ctx.fillStyle=c;ctx.fillText(str,x,y,max);
 }
 function logo(t){

@@ -1,6 +1,8 @@
 import React from 'react';
-import {AbsoluteFill, Audio, Composition, registerRoot, staticFile, useCurrentFrame, spring} from 'remotion';
+import {AbsoluteFill, Audio, Composition, registerRoot, staticFile, useCurrentFrame, spring, delayRender, continueRender, cancelRender} from 'remotion';
 import data from './timing.json';
+const F='Poppins,Arial,sans-serif';
+if(typeof document!=='undefined'){const h=delayRender('font');Promise.all([['SemiBold',600],['Bold',700],['ExtraBold',800]].map(async([f,w])=>{const face=new FontFace('Poppins',`url(${staticFile(`fonts/Poppins-${f}.ttf`)})`,{weight:w});document.fonts.add(await face.load())})).then(()=>continueRender(h)).catch(cancelRender)}
 const ink='#101a2b',paper='#fff6e1',blue='#3948df',pop='#ff673e',yellow='#ffd057';
 const start=[0,5.507,8.242,12.471,15.693,22.144,26.976,32.933,36.181,44.325,53.903];
 const clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>1-(1-clamp(x))**3;
@@ -33,7 +35,7 @@ function Film(){const frame=useCurrentFrame(),t=frame/30,n=start.findLastIndex(s
  const a=spring({fps:30,frame:u*30,config:{damping:16,stiffness:140}}),intro=n<3||n===10;
  const title=[['Rekaman','berdesis?'],['Beli mikrofon','baru?'],['Coba','Audacity.'],['Jaga suara','tetap alami.']][n===10?3:n];
  const row=data.demo.some(d=>t>=d&&t<d+1.22)?[[0,'Mic check.']]:(data.lines.findLast(r=>r[0][0]<=t) ?? []);
- return <AbsoluteFill style={{background:paper,fontFamily:'Segoe UI, Arial'}}><Audio src={staticFile('master.wav')}/><svg width="1920" height="1080">
+ return <AbsoluteFill style={{background:paper,fontFamily:F}}><Audio src={staticFile('master.wav')}/><svg width="1920" height="1080">
  <rect width={1920*t/60} height="14" fill={pop}/><Title x={89} y={107} size={46}>Studio Suara</Title><Title x={1400} y={107} size={36}>AUDACITY  /  {String(n+1).padStart(2,'0')}</Title><path d="M90 147H1830" stroke={ink} strokeWidth="4"/>
  {intro?<><Mic t={t}/><g transform={`translate(${90-500*(1-a)} 0)`}><Title y={423} size={128}>{title[0]}</Title><Title y={578} size={142} color={blue}>{title[1]}</Title><g transform="translate(456 744)"><Wave t={t} w={891} h={114} p={u/6}/></g></g></>:<><Title mid x={960} y={282} size={84}>{['Impor rekaman','Cari jeda tanpa ucapan','Pilih efek','Ambil profil desis','Pilih seluruh rekaman','Dengarkan dulu hasilnya','Tes dengar • Simulasi'][n-3]}</Title><g transform={`translate(960 ${582+160*(1-a)}) scale(${.94+.06*a+.018*Math.sin(u)})`}><Panel {...{n,t,u}}/></g></>}
  {start.slice(1).map(c=>Math.abs(t-c)<.21&&<rect key={c} x={4000*(t-c+.21)/.42-2000} width="2000" height="893" fill={blue}/>)}

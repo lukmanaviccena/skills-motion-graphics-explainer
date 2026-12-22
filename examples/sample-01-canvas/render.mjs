@@ -17,7 +17,7 @@ const browser=await puppeteer.launch({executablePath:chrome,headless:true,args:[
 try{
   const page=await browser.newPage();
   await page.goto(new URL('index.html',import.meta.url).href);
-  await page.evaluate(()=>document.fonts.ready.then(()=>true));
+  await page.evaluate(()=>Promise.all([600,700,800].map(w=>document.fonts.load(w+' 40px Poppins'))).then(()=>true));
   const frame=async t=>Buffer.from(await page.evaluate(t=>{draw(t);return document.querySelector('canvas').toDataURL('image/jpeg',.955).split(',')[1]},t),'base64');
   const output=process.argv.find(s=>s.startsWith('--out='))?.slice(6)||'canvas.mp4';
   if(!output.endsWith('.mp4'))throw Error('Gunakan --out=nama.mp4');

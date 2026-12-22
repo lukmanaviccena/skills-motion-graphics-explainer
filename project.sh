@@ -30,7 +30,7 @@ printf '{"slug":"%s","engine":"%s","status":"draft"}\n' "$1" "$2" > "$Q/project.
 if [[ $2 == vertical ]]; then
   mkdir "$Q/src/vertical"
   mkdir "$Q/src/vertical/"{src,public}
-  cp "$K/vertical/package.json" "$Q/src/vertical/"
+  cp "$K/vertical/"{package.json,tsconfig.json} "$Q/src/vertical/"
   cp "$K/vertical/src/"{data.ts,timing.ts,Root.tsx,index.ts,Explainer.tsx} "$Q/src/vertical/src/"
   cp -R "$K/vertical/public/"{fonts,sfx} "$Q/src/vertical/public/"
   ln -s "$R" "$Q/src/vertical/node_modules"
@@ -40,14 +40,15 @@ for engine in canvas remotion hyperframes; do
   dir="$Q/src/$engine"
   mkdir "$dir"
   case $engine in
-    canvas) cp "$K/examples/sample-01-canvas/"{index.html,primitives.js,scenes.js,timing.js,render.mjs} "$dir/" ;;
+    canvas) cp "$K/examples/sample-01-canvas/"{index.html,primitives.js,scenes.js,timing.js,render.mjs} "$dir/"; cp -R "$K/vertical/public/fonts" "$dir/fonts" ;;
     remotion)
       cp "$K/examples/sample-02-remotion/"{index.jsx,package.json,timing.json} "$dir/"
-      mkdir "$dir/public"
+      mkdir "$dir/public" "$dir/public/fonts"
+      cp "$K/vertical/public/fonts/"*.ttf "$dir/public/fonts/"
       ln -s "$R" "$dir/node_modules" ;;
     hyperframes)
       cp "$K/examples/sample-03-hyperframes/"{index.html,film.js,timing.js} "$dir/"
-      cp "$R/gsap/dist/gsap.min.js" "$dir/" ;;
+      cp "$R/gsap/dist/gsap.min.js" "$dir/"; cp -R "$K/vertical/public/fonts" "$dir/fonts" ;;
   esac
 done
 printf '%s\n' "$Q"

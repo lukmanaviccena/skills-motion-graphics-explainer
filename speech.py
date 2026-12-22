@@ -33,8 +33,9 @@ if __name__ == '__main__':
     if not args.voice.is_file() or not args.model.is_dir() or args.output.exists():
         parser.error('Periksa file suara, direktori model lokal dan nama output baru')
     from faster_whisper import WhisperModel
-    model = WhisperModel(str(args.model.resolve()), device='cpu', compute_type='int8', local_files_only=True)
-    segments, _ = model.transcribe(str(args.voice), language=args.lang, word_timestamps=True, beam_size=3)
+    model = WhisperModel(str(args.model.resolve()), device='cpu', compute_type='int8', cpu_threads=1, num_workers=1, local_files_only=True)
+    segments, _ = model.transcribe(str(args.voice), language=args.lang, word_timestamps=True, beam_size=1)
     result = captions(w for segment in segments for w in segment.words or [])
     with args.output.open('x', encoding='utf-8') as f:
         json.dump(result['words'] if args.vertical else result, f, ensure_ascii=False)
+    print(' '.join(f"{w['w']}@{w['s']:.2f}" for w in result['words']))

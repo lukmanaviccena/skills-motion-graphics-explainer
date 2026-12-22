@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "studio": "remotion studio src/index.ts",
+    "typecheck": "tsc --noEmit",
     "render": "remotion render src/index.ts TutorialExplainer out/raw.mp4"
   },
   "dependencies": {

@@ -131,7 +131,7 @@ const PhoneContent: React.FC<{t: number; frame: number; fps: number}> = ({t, fra
       {wrap(T.result, T.cta, (<>
         <div style={{position: 'relative'}}>
           {Array.from({length: 20}).map((_, i) => {
-            const a = (i / 26) * Math.PI * 2;
+            const a = (i / 20) * Math.PI * 2;
             const d = interpolate(t, [T.result + 0.2, T.result + 1.4], [40, 300], clamp);
             return <div key={i} style={{position: 'absolute', left: Math.cos(a) * d, top: Math.sin(a) * d, width: 18, height: 18, borderRadius: i % 2 ? '50%' : 4, background: ['#fbbf24', '#38bdf8', '#f472b6', '#34d399'][i % 4], opacity: interpolate(t, [T.result + 0.2, T.result + 1.8], [1, 0.25], clamp)}} />;
           })}
