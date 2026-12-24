@@ -4,11 +4,7 @@ Skill pendamping `video_production` untuk tutorial aplikasi, demo produk dan pen
 
 ## Sampel tutorial Audacity
 
-| Canvas | Remotion | HyperFrames |
-|---|---|---|
-| [![Kaset](examples/sample-01-canvas/preview.jpg)](examples/sample-01-canvas/) | [![Mikrofon](examples/sample-02-remotion/preview.jpg)](examples/sample-02-remotion/) | [![Piringan hitam](examples/sample-03-hyperframes/preview.jpg)](examples/sample-03-hyperframes/) |
-
-Klik gambar untuk membuka source. Ketiga sampel memakai timing 60 detik yang sama. Untuk render, siapkan master audio sendiri dan sesuaikan timing mengikuti petunjuk di [SKILL.md](SKILL.md).
+[Video dan gambar pratinjau di muse-love](https://github.com/lukmanaviccena/muse-love/tree/main/examples/motion-graphics-explainer). Ketiga versi berdurasi 60 detik. Source produksi tetap tersedia di `template/` agar `project.sh` bisa berjalan tanpa mengunduh sampel. Untuk topik baru ikuti [SKILL.md](SKILL.md).
 
 ## Template perencanaan
 
@@ -24,13 +20,24 @@ Salin [brief video](template/brief.md) dan [storyboard](template/storyboard.md) 
 
 Contoh: “Buat tutorial Shorts empat langkah untuk merekam layar HP. Pakai mode vertical dan siapkan naskah ElevenLabs.”
 
-Mode `vertical` memakai Remotion 1080×1920, 24 fps. Ubah `src/vertical/src/data.ts` dari root project. Siapkan `src/vertical/public/voice.mp3` dan buat `src/vertical/src/words.json` memakai `speech.py --vertical`. Setiap langkah, hasil dan ajakan penutup mengikuti kata jangkar dari rekaman. Font Poppins beserta OFL dan empat aset audio ada di `vertical/public/`. Video baru tetap membutuhkan narasi dan transkrip sendiri.
+Mode `vertical` memakai Remotion 720×1280, 24 fps. Edit `src/vertical/src/data.ts`, siapkan `assets/master.wav` dan buat `src/vertical/src/words.json` dengan `speech.py --vertical`. Letakkan efek yang diizinkan di master, bukan di segmen. Periksa lisensi aset sebelum distribusi.
+
+## Render di Muse
+
+Dari folder skill jalankan `bash project.sh demo canvas`. Pilihan lain: `remotion`, `hyperframes`, `compare` atau `vertical`. Dari folder project:
+
+1. Sesuaikan storyboard, master, timing dan `project.json`. Default landscape 1280×720, 24 fps, 1 worker. Full HD opsional, maksimum 30 fps.
+2. Gunakan `bash render.sh still 2.5` untuk PNG, `bash render.sh preview 0 10` untuk sepuluh detik pertama, atau `bash render.sh preview` untuk seluruh durasi. Pilih `"audio": "none"` bila diminta visual tanpa suara. Periksa contact sheet, subtitle dan gerak.
+3. Jalankan `bash render.sh render`. Jika terputus, ulangi perintah. Segmen valid dipakai lagi. Hasil berada di `exports/r01/` bersama laporan.
+4. Gunakan `bash render.sh check` untuk QA ulang. Naikkan `revision` sebelum membuat ekspor pengganti.
+
+Uji tanpa browser dari folder skill: `python test.py`. Detail di [SKILL.md](SKILL.md).
 
 ## Isi
 
-- `examples/sample-01-canvas/`: ilustrasi kaset, waveform dan interaksi kursor.
-- `examples/sample-02-remotion/`: mikrofon SVG, komponen React dan animasi spring.
-- `examples/sample-03-hyperframes/`: piringan hitam, antarmuka HTML dan timeline GSAP.
+- `template/canvas/`: ilustrasi kaset, waveform dan interaksi kursor.
+- `template/remotion/`: mikrofon SVG, komponen React dan animasi spring.
+- `template/hyperframes/`: piringan hitam, antarmuka HTML dan timeline GSAP.
 - `project.sh`: salin source pilihan ke project baru dan hubungkan dependency lokal.
 - `speech.py`: timestamp kata dari model lokal. `check.py`: periksa ekspor dengan FFmpeg dan FFprobe.
 

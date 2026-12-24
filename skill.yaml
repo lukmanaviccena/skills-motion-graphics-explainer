@@ -1,5 +1,5 @@
 name: motion_graphics_explainer
 title: "Motion Graphics Explainer"
-description: "Buat atau revisi tutorial vertikal 9:16 dengan mockup HP dan kartu langkah, tutorial aplikasi, demo UI, screencast dan video penjelasan animasi di Muse. Mendukung naskah, storyboard, narasi lokal atau ElevenLabs manual, subtitle karaoke, Canvas, Remotion, HyperFrames dan perbandingan tiga engine."
+description: "Buat atau revisi tutorial vertikal 9:16 dengan mockup HP dan kartu langkah, tutorial aplikasi, demo UI, screencast dan video penjelasan animasi di Muse. Mendukung naskah, storyboard, narasi lokal atau ElevenLabs manual, subtitle karaoke, diagram animasi, dokumenter panjang, render CPU per segmen, resume, QA dan perbandingan Canvas, Remotion, HyperFrames."
 category: Media
 include_in_prompt: true

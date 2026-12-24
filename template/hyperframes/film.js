@@ -1,5 +1,6 @@
 const tl=gsap.timeline({paused:true}),mint='#63eddc',salmon='#ff936c';
-const T=[0,5.507,8.242,12.471,15.693,22.144,26.976,32.933,36.181,44.325,49.4,53.903,60];
+const seconds=window.videoDuration;
+const T=[0,5.507,8.242,12.471,15.693,22.144,26.976,32.933,36.181,44.325,49.4,53.903,seconds];
 const titles=['Rekaman|berdesis?','Mikrofon|baru?','Coba|Audacity.','Masukkan rekaman','Cari jeda tanpa ucapan','Pilih efek','Ambil profil desis','Pilih seluruh rekaman','Dengarkan dulu hasilnya','Sebelum','Sesudah','Jaga suara|tetap alami.'];
 const wave=(clean=false)=>`<div class="bar">${data.peaks.map((a,i)=>`<i style="height:${Math.min(99,a*160+(clean?3:13)*(1+.33*Math.sin(i*1.9)))}%;background:${a>.02?mint:salmon}"></i>`).join('')}<b class="needle"></b></div>`;
 const desk=(title,content)=>`<div class="desk"><div class="head">${title}<small>48 kHz &nbsp; MONO</small></div>${content}</div>`;
@@ -15,7 +16,8 @@ function scene(n,title){
  return `<h2>${title}</h2>${ui}${[3,4,5,6,8].includes(n)?pointer:''}`;
 }
 titles.forEach((title,n)=>{
- const s=document.createElement('section'),a=T[n],d=T[n+1]-a;
+ if(T[n]>=seconds)return;
+ const s=document.createElement('section'),a=T[n],d=Math.min(seconds,T[n+1])-a;
  s.id='shot'+n;s.innerHTML=scene(n,title);if(title.includes('|'))s.className='intro';document.querySelector('#stage').append(s);
  const el=k=>s.querySelector(k);
  tl.set(s,{autoAlpha:0},0).set(s,{autoAlpha:1},a).set(s,{autoAlpha:0},a+d);
@@ -34,15 +36,15 @@ titles.forEach((title,n)=>{
  if(n===6)click(28.524,1010,545,el('.middle'));
  if(n===7){tl.to(el('.region'),{scaleX:9.57,duration:.26},34.175).to(el('.key'),{backgroundColor:mint,duration:.13},34.175)}
  if(n===8){click(38,281,379);tl.to(el('.knob'),{x:122,duration:1.52},38.1).to(el('.pointer'),{x:403,duration:1.52},38.1);for(let k=1;k<=6;k++)tl.set(el('.number'),{textContent:`${6+k} dB`},38.1+k*.25);click(40.474,328,549,el('.action'));click(43.857,1460,549,el('.ok'))}
- if(el('.needle')){const demo=n===9||n===10;tl.to(el('.needle'),{x:1385,ease:'none',duration:demo?1.22:d-.25},demo?data.demo[n-9]:a+.2)}
+ if(el('.needle')){const demo=n===9||n===10;tl.to(el('.needle'),{x:1385,ease:'none',duration:demo?1.22:Math.max(.01,d-.25)},demo?data.demo[n-9]:a+.2)}
 });
 const rows=[...data.lines,...data.demo.map(t=>[[t,'Mic check.']])].sort((a,b)=>a[0][0]-b[0][0]);
 rows.forEach((row,i)=>{
  const line=document.createElement('div');document.querySelector('#captions').append(line);
- const next=rows[i+1]?.[0][0]??60;
+ const next=rows[i+1]?.[0][0]??seconds;
  const end=data.demo.includes(row[0][0])?Math.min(next,row[0][0]+1.22):next;
  tl.set(line,{autoAlpha:0},0).set(line,{autoAlpha:1},row[0][0]).set(line,{autoAlpha:0},end);
  row.forEach(([at,word],j)=>{const span=document.createElement('span');span.textContent=word;line.append(span);tl.set(span,{color:mint,y:-5},at).set(span,{color:'#f9f4e7',y:0},row[j+1]?.[0]??end)})
 });
-tl.fromTo('#progress',{scaleX:0},{scaleX:1,duration:60,ease:'none'},0);
+tl.fromTo('#progress',{scaleX:0},{scaleX:1,duration:seconds,ease:'none'},0);
 window.__timelines=window.__timelines||{};window.__timelines.studio=tl;

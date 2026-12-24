@@ -1,5 +1,5 @@
 import React from 'react';
-import {useCurrentFrame, useVideoConfig, interpolate, spring, AbsoluteFill, Audio, Sequence, staticFile, delayRender, continueRender, cancelRender, Easing} from 'remotion';
+import {useCurrentFrame, useVideoConfig, interpolate, spring, AbsoluteFill, staticFile, delayRender, continueRender, cancelRender, Easing} from 'remotion';
 import {VIDEO, type Step} from './data';
 import {T, STEP_SPANS, PHRASES} from './timing';
 
@@ -181,18 +181,6 @@ export const Explainer: React.FC = () => {
           <circle key={`${r}-${c}`} cx={90 + c * 150} cy={110 + r * 155} r="5" fill="rgba(255,255,255,.13)" />
         )))}
       </svg>
-
-      <Audio src={staticFile('voice.mp3')} volume={1} />
-      <Audio src={staticFile('sfx/music.wav')} loop volume={(f) => interpolate(f, [0, 24, durationInFrames - 36, durationInFrames - 1], [0, 0.1, 0.1, 0], clamp)} />
-      {T.steps.map((s) => (
-        <Sequence key={`pop${s}`} from={Math.round(s * fps)} durationInFrames={20}><Audio src={staticFile('sfx/pop.wav')} volume={0.55} /></Sequence>
-      ))}
-      {[...T.steps, T.result, T.cta].map((s) => (
-        <Sequence key={`who${s}`} from={Math.max(0, Math.round(s * fps) - 4)} durationInFrames={24}><Audio src={staticFile('sfx/whoosh.wav')} volume={0.32} /></Sequence>
-      ))}
-      {STEP_SPANS.map((s) => (
-        <Sequence key={`ding${s.n}`} from={Math.round(s.end * fps)} durationInFrames={24}><Audio src={staticFile('sfx/ding-benar.wav')} volume={0.4} /></Sequence>
-      ))}
 
       <div style={{position: 'absolute', top: 56, left: 64, right: 64}}>
         <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18}}>

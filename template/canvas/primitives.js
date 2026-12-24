@@ -11,8 +11,8 @@ function txt(str,x,y,size,c=paper,weight=700,align='left',max=1800){
 }
 function logo(t){
   for(let i=0;i<5;i++){const h=[14,33,51,29,17][i]*(.84+.16*Math.sin(t*6+i));box(100+i*11,83-h/2,7,h,4,lime)}
-  txt('Studio Suara',174,96,38,paper,800);txt('AUDACITY    /    60 S',1815,94,27,muted,500,'right');
-  line(100,143,1820,143,'#354238');line(100,143,100+1720*t/60,143,lime,4);
+  txt('Studio Suara',174,96,38,paper,800);txt('AUDACITY    /    '+window.videoDuration+' S',1815,94,27,muted,500,'right');
+  line(100,143,1820,143,'#354238');line(100,143,100+1720*t/window.videoDuration,143,lime,4);
 }
 function reel(x,y,t){group(x,y,1,()=>{
   dot(0,0,105,'#41453b');dot(0,0,99,'#10130e');dot(0,0,84,'#343831');dot(0,0,73,paper);
