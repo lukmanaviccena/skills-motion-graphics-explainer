@@ -3,10 +3,13 @@ import json
 import re
 import subprocess
 import tempfile
+import wave
+from speech import samples
 from pathlib import Path
 
 from check import faststart
-from render import fingerprint, settings, window
+from render import fingerprint, remotion_bundle, settings, window, visual
+from unittest.mock import patch
 
 assert window('preview', [120, 130], 24, 5760) == (2880, 3120)
 assert window('still', [2.5], 24, 5760) == (60, 61)
@@ -41,6 +44,36 @@ for invalid in [dict(duration=0), dict(fps=31), dict(fps=23), dict(workers=2), d
 
 with tempfile.TemporaryDirectory() as temp:
     src = Path(temp)
+    source = src / 'remotion'
+    source.mkdir()
+    key = fingerprint(source, config)
+    cache = src / ('bundle-' + key)
+    cache.mkdir()
+    (cache/'index.html').write_text('demo')
+    cache.with_suffix('.sha256').write_text(fingerprint(cache, key))
+    assert remotion_bundle(source, src, config) == (cache, True)
+    (cache/'index.html').write_text('changed')
+    try:
+        remotion_bundle(source, src, config)
+    except SystemExit as exc:
+        assert 'cache bundle rusak' in str(exc)
+    else:
+        raise AssertionError('Bundle berubah harus ditolak')
+    stage = src / 'hf'
+    with patch.dict('os.environ', P=str(src)), patch('render.run') as run:
+        visual('hyperframes', root/'template/hyperframes', src, src/'part.mp4', 1280, 720, 24, 1440, 720, 1440)
+        cmd = run.call_args.args[0]
+        assert cmd[cmd.index('--start')+1] == 30 and cmd[cmd.index('--end')+1] == 60
+        html = (stage/'index.html').read_text(encoding='utf8')
+        assert html.count('data-duration="60.0"') == 3 and '%%' not in html
+        assert (stage/'film.js').read_bytes() == (root/'template/hyperframes/film.js').read_bytes()
+        subprocess.run(['node', '--check', stage/'film.js'], check=True)
+    voice = src / 'test.wav'
+    with wave.open(str(voice), 'wb') as wav:
+        wav.setparams((2, 2, 48000, 0, 'NONE', ''))
+        wav.writeframes(bytes(4800 * 4))
+    pcm = samples(voice)
+    assert pcm.shape == (1600,) and pcm.dtype.name == 'float32' and not pcm.any()
     p = src / 'movie.mp4'
     p.write_bytes(b'\0\0\0\x08ftyp\0\0\0\x08moov')
     assert faststart(p)
@@ -51,4 +84,18 @@ with tempfile.TemporaryDirectory() as temp:
 
 sample = json.loads((root / 'template/remotion/timing.json').read_text(encoding='utf8'))
 assert all(0 <= t < 60 for row in sample['lines'] for t, _ in row)
-print('OK: shell, konfigurasi, rentang frame, FastStart, cache, timing')
+subprocess.run(['node', '--check', root / 'template/canvas/render.mjs'], check=True)
+subprocess.run(['node', '-e', """
+const vm=require('node:vm'), assert=require('node:assert/strict');
+const source=require('node:fs').readFileSync(process.argv[1],'utf8');
+const data={demo:[48.179,51.508],demoDur:1.479,cues:{56:49.748,59.84:54.334},lines:[]};
+const ctx={measureText:()=>({width:100})}, labels=[];
+const scope={data,ctx,lime:1,paper:2,txt:s=>labels.push(s)};
+vm.runInNewContext(source+'; subtitles(49.6);subtitles(49.7);subtitles(52.95);',scope);
+assert.equal(labels.length,2);
+assert.equal(vm.runInNewContext('starts[10]',scope),54.334);
+assert.equal(vm.runInNewContext('switchAt',scope),49.748);
+data.demoDur=2;
+assert.throws(()=>vm.runInNewContext(source,{data}),/demoDur/);
+""", root / 'template/canvas/scenes.js'], check=True)
+print('OK: PCM Whisper, demo Canvas, shell, konfigurasi, rentang frame, FastStart, cache, timing')

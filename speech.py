@@ -1,8 +1,18 @@
 import argparse
 import json
 import math
+import subprocess
 from pathlib import Path
 
+
+def samples(path):
+    import numpy as np
+    raw = subprocess.check_output(['ffmpeg', '-v', 'error', '-nostdin', '-xerror', '-threads', '1',
+        '-filter_threads', '1', '-i', path.resolve(), '-map', '0:a:0', '-ac', '1', '-ar', '16000',
+        '-f', 's16le', 'pipe:1'])
+    if not raw:
+        raise ValueError('Rekaman kosong')
+    return np.frombuffer(raw, dtype='<i2').astype(np.float32) / np.float32(32768)
 
 def captions(words):
     rows, timed = [], []
@@ -32,9 +42,13 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if not args.voice.is_file() or not args.model.is_dir() or args.output.exists():
         parser.error('Periksa file suara, direktori model lokal dan nama output baru')
+    try:
+        audio = samples(args.voice)
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        parser.error(f'Gagal membaca narasi: {error}')
     from faster_whisper import WhisperModel
     model = WhisperModel(str(args.model.resolve()), device='cpu', compute_type='int8', cpu_threads=1, num_workers=1, local_files_only=True)
-    segments, _ = model.transcribe(str(args.voice), language=args.lang, word_timestamps=True, beam_size=1)
+    segments, _ = model.transcribe(audio, language=args.lang, word_timestamps=True, beam_size=1)
     result = captions(w for segment in segments for w in segment.words or [])
     with args.output.open('x', encoding='utf-8') as f:
         json.dump(result['words'] if args.vertical else result, f, ensure_ascii=False)

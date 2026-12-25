@@ -89,6 +89,11 @@ def segment_ok(path, width, height, fps, count):
             int(v['nb_read_frames']) == count and abs(float(v['duration']) * fps - count) < .05)
 
 
+def wait_ram():
+    start = time.monotonic()
+    time.sleep(30)
+    stats['waitSeconds'] += time.monotonic() - start
+
 def run(cmd, cwd=ROOT, log=None):
     for retry in range(4):
         ram = resources()
@@ -97,8 +102,8 @@ def run(cmd, cwd=ROOT, log=None):
         stats['minMiB'] = min(stats['minMiB'], ram)
         if ram >= stats['thresholdMiB']:
             break
-        require(retry < 3, 'RAM rendah, lanjutkan dari checkpoint nanti')
-        time.sleep(30)
+        require(retry < 3, f"RAM efektif {ram} MiB, perlu {stats['thresholdMiB']} MiB. Tunda dan lanjutkan dari checkpoint nanti.")
+        wait_ram()
     with subprocess.Popen(list(map(str, cmd)), cwd=cwd, stderr=log, start_new_session=os.name == 'posix') as proc:
         try:
             while proc.poll() is None:
@@ -132,7 +137,28 @@ def prepare(src, engine, frames, fps):
         (dest / 'settings.json').write_text(json.dumps(dict(frames=frames, fps=fps)))
 
 
-def visual(engine, src, tmp, out, w, h, fps, frames, start, end):
+def remotion_bundle(src, work, profile):
+    key = fingerprint(src, profile)
+    folder = work / ('bundle-' + key)
+    stamp = folder.with_suffix('.sha256')
+    if folder.exists():
+        require(not folder.is_symlink() and (folder / 'index.html').is_file() and stamp.is_file() and
+                fingerprint(folder, key) == stamp.read_text(), f'Arsipkan cache bundle rusak beserta .sha256: {folder}')
+        return folder, True
+    with tempfile.TemporaryDirectory(dir=work) as stage:
+        output = Path(stage) / 'bundle'
+        run(['node', '-e', """
+const fromCLI = require('node:module').createRequire(require.resolve('@remotion/cli'));
+const {bundle} = fromCLI('@remotion/bundler');
+bundle({entryPoint:require('node:path').resolve('index.jsx'),outDir:process.argv[1],enableCaching:false})
+  .catch(err=>{console.error(err);process.exitCode=1});
+""", output], src)
+        require((output / 'index.html').is_file() and fingerprint(src, profile) == key, 'Periksa bundle atau perubahan source')
+        stamp.write_text(fingerprint(output, key))
+        output.rename(folder)
+    return folder, False
+
+def visual(engine, src, tmp, out, w, h, fps, frames, start, end, bundle=None):
     if engine == 'canvas':
         run(['node', 'render.mjs', w, h, fps, frames, start, end, out], src)
     elif engine == 'hyperframes':
@@ -140,20 +166,17 @@ def visual(engine, src, tmp, out, w, h, fps, frames, start, end):
         shutil.copytree(src, stage)
         index = stage / 'index.html'
         html = index.read_text(encoding='utf8')
-        seconds = (end - start) / fps
-        html = html.replace('%%CLIP%%', str(seconds))
+        html = html.replace('%%CLIP%%', str(frames / fps))
         for name, value in [('WIDTH', w), ('HEIGHT', h), ('SCALE', w / 1920), ('SECONDS', frames / fps)]:
             html = html.replace('%%' + name + '%%', str(value))
         index.write_text(html, encoding='utf8')
-        with (stage / 'film.js').open('a', encoding='utf8') as f:
-            f.write(f'''\ntl.seek({start / fps});
-window.__timelines.studio=gsap.timeline({{paused:true}}).fromTo(tl,{{time:{start / fps}}},{{time:{end / fps},duration:{seconds},ease:'none'}});\n''')
         cli = Path(os.environ['P']) / 'tools/hf/node_modules/.bin/hyperframes'
         command = ['node', cli.parent.parent / 'hyperframes/bin/hyperframes.mjs'] if os.name == 'nt' else [cli]
-        run([*command, 'render', '--workers', 1, '--fps', fps, '--low-memory-mode', '--no-browser-gpu', '--output', out], stage)
+        run([*command, 'render', stage, '--start', start / fps, '--end', end / fps, '--workers', 1,
+             '--fps', fps, '--low-memory-mode', '--no-browser-gpu', '--output', out])
     else:
         vertical = engine == 'vertical'
-        entry = ['src/index.ts', 'TutorialExplainer'] if vertical else ['index.jsx', 'Studio']
+        entry = ['src/index.ts', 'TutorialExplainer'] if vertical else [bundle, 'Studio']
         cli = ['node', src / 'node_modules/@remotion/cli/remotion-cli.js'] if os.name == 'nt' else [src / 'node_modules/.bin/remotion']
         run([*cli, 'render', *entry, out,
              '--concurrency=1', '--gl=swangle', '--codec=h264', '--muted', '--color-space=bt709', '--x264-preset=veryfast',
@@ -218,10 +241,10 @@ def main():
         require(not any(f.exists() for f in files), 'Ekspor sudah ada. Naikkan revision atau pilih check.')
     start_time = time.monotonic()
     ram = resources()
-    stats.update(initialMiB=ram, minMiB=ram, engines={}, thresholdMiB=512 if preview else 1024)
+    stats.update(waitSeconds=0, initialMiB=ram, minMiB=ram, engines={}, thresholdMiB=512 if preview else 1024)
     if preview and ram is not None and ram < 1024:
         for _ in range(3):
-            time.sleep(30)
+            wait_ram()
             ram = resources()
             stats['minMiB'] = min(stats['minMiB'], ram)
             if ram >= 1024:
@@ -241,6 +264,8 @@ def main():
     master = ROOT / 'assets/master.wav'
     if not silent and not still:
         require(master.is_file(), 'Sediakan assets/master.wav atau pilih audio: none')
+        stats['masterSHA256'] = digest(master)
+        stats['normalize'] = c['normalize'] and not a.times
         streams = probe(master)
         require(len(streams) == 1 and streams[0]['codec_type'] == 'audio' and abs(float(streams[0]['duration']) * fps - frames) <= 1.0001, 'Sesuaikan durasi master.wav dan project.json (maksimal satu frame)')
     work = ROOT / 'work'
@@ -262,7 +287,10 @@ def main():
             listing = temp / (engine + '.txt')
             lists.append(listing)
             began = time.monotonic()
+            waited = stats['waitSeconds']
             rendered = 0
+            bundle = reused_bundle = None
+            bundle_seconds = visual_seconds = 0
             with listing.open('w', encoding='utf8') as f:
                 for start in range(first, stop, step):
                     end = min(stop, start + step)
@@ -273,14 +301,24 @@ def main():
                             tmp = Path(part)
                             video = tmp / 'part.mp4'
                             print(engine, start, end, flush=True)
-                            visual(engine, src, tmp, video, w, h, fps, frames, start, end)
+                            if engine == 'remotion' and bundle is None:
+                                clock = time.monotonic() - stats['waitSeconds']
+                                bundle, reused_bundle = remotion_bundle(src, work, profile[2:4] + profile[5:])
+                                bundle_seconds = time.monotonic() - stats['waitSeconds'] - clock
+                            clock = time.monotonic() - stats['waitSeconds']
+                            visual(engine, src, tmp, video, w, h, fps, frames, start, end, bundle)
+                            visual_seconds += time.monotonic() - stats['waitSeconds'] - clock
                             require(segment_ok(video, w, h, fps, end - start), f'Segmen gagal: {engine} {start}:{end}')
                             video.replace(path)
                             stamp.write_text(digest(path))
                             rendered += end - start
                     f.write(f"file '../{path.relative_to(work).as_posix()}'\n")
             elapsed = time.monotonic() - began
-            stats['engines'][engine] = dict(rendered=rendered, reused=count - rendered, seconds=elapsed, renderFPS=rendered / elapsed if rendered else None)
+            wait = stats['waitSeconds'] - waited
+            stats['engines'][engine] = dict(rendered=rendered, reused=count - rendered, seconds=elapsed,
+                waitSeconds=wait, visualEncodeSeconds=visual_seconds, renderFPS=rendered / (elapsed - wait) if rendered else None)
+            if engine == 'remotion':
+                stats['engines'][engine].update(bundleSeconds=bundle_seconds, bundleReused=reused_bundle)
         sound = temp / 'master.m4a'
         if still:
             for listing, file in zip(lists, staged):
@@ -298,13 +336,20 @@ def main():
         for listing, file in zip(lists, staged):
             run([*FF, '-v', 'error', '-f', 'concat', '-safe', 0, '-i', listing, *mapping,
                  '-c', 'copy', '-bsf:v', 'h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1', '-movflags', '+faststart', file])
+        qa_start = time.monotonic() - stats['waitSeconds']
         run([*qa, *staged])
+        stats['qaSeconds'] = time.monotonic() - stats['waitSeconds'] - qa_start
         stats['seconds'] = time.monotonic() - start_time
+        if sys.platform == 'linux':
+            import resource
+            stats['maxChildRssMiB'] = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024
         (report / 'benchmark.json').write_text(json.dumps(stats, indent=2))
         with (report / 'qa.md').open('a', encoding='utf8') as md:
-            print(f"\n## Benchmark\nTotal {stats['seconds']:.2f} s. Minimum RAM tersedia: {stats['minMiB'] if stats['minMiB'] is not None else 'tidak diukur'} (MiB).", file=md)
+            print(f"\n## Benchmark\nTotal {stats['seconds']:.2f} s, termasuk tunggu RAM {stats['waitSeconds']:.2f} s. Minimum RAM tersedia: {stats['minMiB'] if stats['minMiB'] is not None else 'tidak diukur'} (MiB).", file=md)
             for name, rec in stats['engines'].items():
                 speed = 'cache' if not rec['rendered'] else f"{rec['renderFPS']:.2f} fps"
+                if name == 'remotion':
+                    print(f"- Bundle Remotion (buat atau verifikasi): {rec['bundleSeconds']:.2f} s. Render + encode: {rec['visualEncodeSeconds']:.2f} s.", file=md)
                 print(f"- {name}: {rec['seconds']:.2f} s, {speed}, {rec['reused']} frame dipakai ulang.", file=md)
         for file, dest in zip(staged, files):
             os.link(file, dest)

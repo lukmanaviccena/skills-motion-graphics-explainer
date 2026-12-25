@@ -62,7 +62,7 @@ Untuk mode `vertical` gunakan bagian ini untuk menyiapkan adegan sebelum pipelin
 
 1. Simpan naskah di `assets/narasi.txt`, audio asli dan bahan pengguna di `assets/`. Periksa format, durasi, kanal dan level dengan FFprobe/FFmpeg. Jangan mengubah file asli. Untuk tutorial nyata, cek versi aplikasi, label menu dan hasil tiap langkah. Minta screenshot jika detail penting tidak dapat diverifikasi. Tandai UI rekonstruksi dan hasil sintetis sebagai simulasi. Samarkan data pribadi.
 2. Buat `assets/voice-final.wav` dari salinan narasi. Jika durasi fleksibel ikuti ucapan. Jika durasi tetap, rapikan jeda tanpa memotong fonem. Gunakan `atempo` seperlunya tanpa mengubah pitch. Jika perlu dipercepat lebih dari 12% atau isi harus dipangkas, minta persetujuan atau tawarkan naskah revisi. Sisipkan ruang demonstrasi sebelum transkripsi. Contoh perbandingan: gunakan sumber sama, ubah hanya variabel yang ditunjukkan.
-3. Transkripsikan **narasi final tanpa musik**. Jangan jalankan Whisper bersamaan dengan render berat. Contoh untuk revisi pertama:
+3. Transkripsikan **narasi final tanpa musik**. `speech.py` memakai FFmpeg untuk membaca stream audio pertama menjadi array float32 mono 16 kHz. Jalur ini tidak membuka file lewat PyAV. Jangan jalankan Whisper bersamaan dengan render berat. Contoh untuk revisi pertama:
 
 ```bash
 set -euo pipefail
@@ -87,9 +87,11 @@ Tulis `storyboard.md` dengan waktu mulai/akhir, kutipan jangkar, visual, aksi ku
 **Ketiga contoh adalah source editable, bukan generator otomatis.** Ganti isi, branding contoh, ilustrasi, judul, ukuran, aksi dan seluruh waktu adegan. Mengganti audio atau `lines` saja tidak cukup. Jangan sisakan teks, demo, klik atau jangkar Audacity jika topik berubah.
 
 - Satu sumber landscape: assets/timing.json. Pindahkan lines terkoreksi ke sana. Ganti demo, cues dan peaks sesuai bahan. Hapus cabang tes dengar dari semua adegan bila tidak relevan. timing.js, timing.json di src dan settings.json adalah hasil turunan, jangan edit. Jangan menyisipkan masukan pengguna sebagai kode atau HTML mentah.
+- Canvas di Linux: utamakan akun non-root dengan sandbox. Hanya jika VM mewajibkan root, container terisolasi dan semua kode serta aset lokal sudah diperiksa, jalankan perintah dengan awalan `MUSE_CANVAS_TRUSTED_ROOT=1`. Chrome akan berjalan tanpa sandbox. Jangan gunakan untuk konten asing atau mengaktifkannya di CORE.
+- Untuk contoh Audacity Canvas, isi `demo` dengan dua waktu mulai, `demoDur` dengan panjang masing-masing cuplikan yang sama dalam detik (default 1,22), `cues["56"]` saat label berganti dan `cues["59.84"]` saat penutup mulai. Ukur dari master. Jangan salin waktu sampel ke rekaman lain. Jaga kedua cuplikan pada skala visual sama. Periksa label simulasi dan transisi dengan preview.
 - Canvas: ubah primitives.js, scenes.js, starts, draw(t) dan index.html. Pakai waktu absolut, seed tetap dan font lokal. Jangan ubah renderer untuk mengganti konten.
-- Remotion: edit Film, Panel, start, SVG dan caption di index.jsx. Gunakan frame/fps dan durasi komposisi dari settings.json. Pertahankan skala desain.
-- HyperFrames: edit index.html dan film.js. Pertahankan token %%WIDTH%%, %%HEIGHT%%, %%SCALE%%, %%SECONDS%% dan %%CLIP%%. Ubah T, titles, scene dan gerak GSAP. Gunakan satu timeline paused bernama tl yang bisa dilompat ke waktu absolut tanpa bergantung pada playback. Jangan memuat media dari internet.
+- Remotion: edit Film, Panel, start, SVG dan caption di index.jsx. Contoh Audacity membaca demo dan demoDur seperti Canvas. Isi cues dengan waktu aktual: "39.74" untuk Ctrl+A, "45.96" saat 12 dB tercapai, "47.06" untuk Preview dan "50.98" untuk OK. Kunci ini ID storyboard contoh, bukan waktu rekaman baru. Gunakan frame/fps dan durasi komposisi dari settings.json. Pertahankan skala desain.
+- HyperFrames: edit index.html dan film.js. Pertahankan token %%WIDTH%%, %%HEIGHT%%, %%SCALE%%, %%SECONDS%% dan %%CLIP%%. Ubah T, titles, scene dan gerak GSAP. Gunakan satu timeline paused bernama tl yang bisa dilompat ke waktu absolut tanpa bergantung pada playback. HyperFrames 0.10.58 memakai --start dan --end dengan akhir eksklusif. %%CLIP%% dan %%SECONDS%% sama-sama durasi penuh. Jangan menambahkan offset seek kedua. Tampilkan adegan pertama lewat CSS sejak frame 0 dan sembunyikan adegan lain sampai gilirannya. Untuk Audacity gunakan demoDur dan cues seperti pada Remotion. Periksa pembuka pada frame 0 dan detik 2,5, serta dua sisi setiap sambungan. Lint seluruh komposisi, jangan abaikan warning. Jangan memuat media dari internet.
 - Pakai Poppins lokal (`vertical/public/fonts`, OFL; `project.sh` menyalinnya ke folder engine), kontras tinggi dan area aman minimal 5%. Pisahkan area judul, demonstrasi dan subtitle. Jaga urutan kursor bergerak, klik, respons UI. Jangan menutup kontrol dengan subtitle atau memotong teks. Setiap perubahan visual harus membantu menjelaskan narasi.
 
 ## Gerak yang menjelaskan
@@ -116,6 +118,8 @@ source "$HOME/workspace/production-video/config/production.env"
 bash "$P/projects/demo-audio/render.sh" render
 ```
 
+Untuk Remotion landscape, bundle yang sama dipakai lintas segmen, preview dan ekspor bila input visual cocok. Catat bundleSeconds (pembuatan atau verifikasi), bundleReused (null bila semua segmen tersedia), visualEncodeSeconds (render dan encode bersama). Jangan menambahkan angka ini lagi ke seconds. Jika cache bundle rusak, arsipkan folder work/bundle-<hash> dan file .sha256 pasangannya sebelum mencoba lagi. Jangan membagikan cache.
+
 Jika terputus, ulangi perintah. Segmen di work diperiksa dengan SHA-256. Source, config visual, browser atau lockfile berubah: buat cache baru. Perubahan audio saja tidak menggugurkan visual. Pipeline merender tanpa audio, menggabungkan video tanpa encoding ulang, lalu memasang AAC 192 kbps yang sama. Revisi ekspor yang sudah ada memerlukan revision baru. Jangan menghapus cache atau backup tanpa izin.
 
 ```bash
@@ -124,7 +128,7 @@ source "$HOME/workspace/production-video/config/production.env"
 bash "$P/projects/demo-audio/render.sh" check
 ```
 
-Periksa exports/<revision>/qa-*/qa.json, qa.md, contact sheet JPG dan benchmark.json saat render. QA memeriksa decode, frame, sinkronisasi, FastStart, H.264 yuv420p BT.709, AAC stereo 48 kHz, level dan hash audio. Periksa manual setiap freeze ≥3 detik dan hitam ≥0,25 detik di review. Koreksi jika tidak disengaja. Gerakan progress bisa menyamarkan adegan statis. Contact sheet bukan pengganti review seluruh adegan. Laporkan waktu render aktual, frame yang dipakai ulang, RAM dan keterbatasan pengukuran. Jangan menganggap uji singkat sebagai bukti performa durasi panjang.
+Catat hash master dari benchmark.json untuk perbandingan lintas engine. Pisahkan waitSeconds dari waktu proses. qaSeconds mencatat QA otomatis setelah muxing, bukan waktu menonton. visualEncodeSeconds mencakup seluruh proses CLI visual termasuk startup dan encoding, bukan pengukuran encoder terpisah. Di Linux maxChildRssMiB adalah RSS maksimum satu proses anak, bukan total RAM seluruh job. Bedakan render ulang setelah penundaan RAM dari resume segmen (reused > 0). Periksa exports/<revision>/qa-*/qa.json, qa.md, contact sheet JPG dan benchmark.json saat render. QA memeriksa decode, frame, sinkronisasi, FastStart, H.264 yuv420p BT.709, AAC stereo 48 kHz, level dan hash audio. Periksa manual setiap freeze ≥3 detik dan hitam ≥0,25 detik di review. Koreksi jika tidak disengaja. Gerakan progress bisa menyamarkan adegan statis. Contact sheet bukan pengganti review seluruh adegan. Laporkan waktu render aktual, frame yang dipakai ulang, RAM dan keterbatasan pengukuran. Jangan menganggap uji singkat sebagai bukti performa durasi panjang.
 
 Script memeriksa codec, resolusi, fps, durasi, jumlah frame, decode dan kesamaan audio antarversi. Jika gagal, perbaiki sumber masalah lalu uji ulang. Laporkan file, engine, ukuran, waktu render aktual dan bagian yang belum terverifikasi. Salin hanya hasil yang diminta ke `~/workspace/your_files/<slug>/`. Simpan source, master, revisi dan preview di project. Jangan sertakan credential, dependency atau input pribadi dalam ZIP tanpa persetujuan.
 

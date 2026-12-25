@@ -15,10 +15,17 @@ const puppeteer=require(require.resolve('puppeteer-core',{paths}));
 const [width,height,fps,frames,start,end]=process.argv.slice(2,8).map(Number);
 const output=process.argv[8];
 assert([width,height,fps,frames,start,end].every(Number.isSafeInteger)&&width>0&&height>0&&fps>0&&fps<=30&&start>=0&&end>start&&end<=frames&&output&&!existsSync(output));
-const browser=await puppeteer.launch({executablePath:chrome,headless:true,args:['--disable-background-networking','--disable-extensions','--disable-gpu','--disable-dev-shm-usage']});
+const args=['--disable-background-networking','--disable-extensions','--disable-gpu','--disable-dev-shm-usage'];
+if(process.platform==='linux' && process.getuid()===0){
+  if(process.env.MUSE_CANVAS_TRUSTED_ROOT!=='1')throw Error('Jalankan Chrome sebagai non-root. Khusus container terisolasi dengan project tepercaya, baca SKILL.md tentang MUSE_CANVAS_TRUSTED_ROOT.');
+  console.warn('Chrome root tanpa sandbox: hanya project lokal tepercaya.');
+  args.push('--no-sandbox');
+}
+const browser=await puppeteer.launch({executablePath:chrome,headless:true,args});
 let encoder;
 try{
   const page=await browser.newPage();
+  await page.setOfflineMode(true);
   let failure;
   page.on('pageerror',e=>failure=e);
   await page.evaluateOnNewDocument(seconds=>{window.manual=true;window.videoDuration=seconds},frames/fps);

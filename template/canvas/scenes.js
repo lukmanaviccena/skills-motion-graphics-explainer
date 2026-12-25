@@ -1,15 +1,29 @@
-const starts=[0,5.507,8.242,12.471,15.693,22.144,26.976,32.933,36.181,44.325,53.903];
+const starts=[0,5.507,8.242,12.471,15.693,22.144,26.976,32.933,36.181,44.325,data.cues?.['59.84']??53.903];
+const demoDur=data.demoDur??1.22;
+const switchAt=data.cues?.['56']??(data.demo[0]+demoDur);
+if(data.demo.length && (data.demo.length!==2 || !data.demo.every(Number.isFinite) || !Number.isFinite(demoDur) || demoDur<=0 ||
+    !Number.isFinite(switchAt) || !Number.isFinite(starts[10]) || data.demo[0]<starts[9] || data.demo[0]+demoDur>switchAt ||
+    switchAt>data.demo[1] || data.demo[1]+demoDur>starts[10]))throw Error('Periksa demo, demoDur dan cues 56/59.84 di assets/timing.json');
 const headings=['Rekaman berdesis?','Mikrofon baru?','Audacity','Masukkan rekaman.','Cari jeda tanpa ucapan.','Buka Noise Reduction.','Ambil profil desis.','Pilih seluruh rekaman.','Coba dulu, baru terapkan.','Dengarkan bedanya.','Pertahankan suara asli.'];
 function subtitles(t){
-  if(data.demo.some(d=>t>=d&&t<d+1.22)){txt('Mic check.',960,970,55,lime,800,'center');return}
+  if(data.demo.some(d=>t>=d&&t<d+demoDur)){txt('Mic check.',960,970,55,lime,800,'center');return}
   const row=data.lines.findLast(r=>r[0][0]<=t);if(!row)return;
-  ctx.font='700 54px "Segoe UI"';const widths=row.map(a=>ctx.measureText(a[1]).width+19);
-  let x=960-widths.reduce((a,b)=>a+b,0)/2;
-  row.forEach(([at,s],i)=>{const active=t>=at&&(!row[i+1]||t<row[i+1][0]);txt(s,x,969-(active?4:0),54,active?lime:paper);x+=widths[i]});
+  if(data.demo.some(d=>row[0][0]<d && t>=d+demoDur))return;
+  let size=54,widths,total;
+  do{
+    ctx.font='700 '+size+'px Poppins,Arial,sans-serif';
+    widths=row.map(a=>ctx.measureText(a[1]).width+19);
+    total=widths.reduce((a,b)=>a+b,0)-19;
+    if(total<=1728)break;
+    if(--size<40)throw Error('Pecah grup subtitle di '+row[0][0]+' detik');
+  }while(true);
+  let x=960-total/2;
+  row.forEach(([at,s],i)=>{const active=t>=at&&(!row[i+1]||t<row[i+1][0]);txt(s,x,969-(active?4:0),size,active?lime:paper);x+=widths[i]});
 }
 function draw(t){
   const n=starts.findLastIndex(v=>v<=t),u=t-starts[n],entrance=ease(u/.46),a=data.cues;
   box(0,0,1920,1080,0,ink);for(let i=0;i<43;i++)for(let j=0;j<17;j++)dot(36+44*i,172+43*j,1.35,'#2a382e');logo(t);
+  if(n>=3&&n<=8)txt('Simulasi antarmuka',960,94,30,muted,600,'center');
   if(n<3||n===10){
     const [one,two,note]=[['Rekaman','berdesis?',''],['Mikrofon','baru?','Belum tentu perlu.'],['Cukup pakai','Audacity.','Editor audio gratis'],['Jangan','berlebihan.','Kurangi efek jika suara berubah.']][n===10?3:n];
     txt(n===10?'TIPS TERAKHIR':'STUDIO   /   AUDIO',100,303,33,lime,500);
@@ -39,7 +53,7 @@ function draw(t){
         else{const q=ease((t-38)/1.63),v=ease((t-39.75)/.72),z=ease((t-42.8)/1.057);box(-558,-24,787,13,6,muted);dot(-460+99*q,-17,25,ink);txt(Math.round(6+6*q)+' dB',531,4,63,ink,800,'right');
           for(const [x,l,c] of [[-389,'Preview',40.474],[389,'OK',43.857]]){box(x-166,85,332,102,14,t>=c?'#436322':ink);txt(l,x,153,45,paper,700,'center')}
           cursor(-460+99*q+778*z,-17+161*v,t,z===1?43.857:40.474)}
-      }else{const b=t>=49.4,d=data.demo[b?1:0];txt(b?'Sesudah':'Sebelum',-810,-70,100,b?lime:orange,900);txt(b?'−12 dB':'0 dB',810,-77,65,paper,700,'right');wave(-805,71,1610,202,t,clamp((t-d)/1.22),b?.251:1);txt('SIMULASI',805,235,24,muted,500,'right')}
+      }else if(data.demo.length){const b=t>=switchAt,d=data.demo[b?1:0];txt(b?'Sesudah':'Sebelum',-810,-70,100,b?lime:orange,900);txt(b?'−12 dB':'0 dB',810,-77,65,paper,700,'right');wave(-805,71,1610,202,t,clamp((t-d)/demoDur),b?.251:1);txt('SIMULASI',805,235,24,muted,500,'right')}
     });
   }
   for(const cut of starts.slice(1))if(Math.abs(t-cut)<.18)box(4200*(t-cut+.18)/.36-2110,0,2100,886,0,lime);
