@@ -4,7 +4,7 @@ Skill pendamping `video_production` untuk tutorial aplikasi, demo produk dan pen
 
 ## Sampel tutorial Audacity
 
-[Video dan gambar pratinjau di muse-love](https://github.com/lukmanaviccena/muse-love/tree/main/examples/motion-graphics-explainer). Ketiga versi berdurasi 60 detik. Source produksi tetap tersedia di `template/` agar `project.sh` bisa berjalan tanpa mengunduh sampel. Untuk topik baru ikuti [SKILL.md](SKILL.md).
+[Naskah dan prompt di muse-love](https://github.com/lukmanaviccena/muse-love/tree/main/examples/motion-graphics-explainer). Ketiga versi berdurasi 60 detik. Master, video dan gambar pratinjau tidak disertakan di GitHub. Source produksi tetap tersedia di `template/` agar `project.sh` bisa berjalan tanpa mengunduh sampel. Untuk topik baru ikuti [SKILL.md](SKILL.md).
 
 ## Template perencanaan
 

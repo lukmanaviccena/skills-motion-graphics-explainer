@@ -8,7 +8,7 @@ from speech import samples
 from pathlib import Path
 
 from check import faststart
-from render import fingerprint, remotion_bundle, settings, window, visual
+from render import checkpoint, child_rss, resources, fingerprint, remotion_bundle, settings, window, visual
 from unittest.mock import patch
 
 assert window('preview', [120, 130], 24, 5760) == (2880, 3120)
@@ -44,6 +44,22 @@ for invalid in [dict(duration=0), dict(fps=31), dict(fps=23), dict(workers=2), d
 
 with tempfile.TemporaryDirectory() as temp:
     src = Path(temp)
+    with patch('render.sys.platform', 'linux'), patch.dict('sys.modules', resource=None), patch('render.memory_sample', side_effect=PermissionError):
+        assert child_rss() is None and resources() is None
+    part, stamp = src/'segment.mp4', src/'segment.sha256'
+    assert not checkpoint(part, stamp)
+    part.write_bytes(b'keep')
+    for bad in (None, b'broken'):
+        if bad:
+            stamp.write_bytes(bad)
+        try:
+            checkpoint(part, stamp)
+        except SystemExit as exc:
+            assert 'checkpoint rusak' in str(exc) and part.read_bytes() == b'keep'
+        else:
+            raise AssertionError('Checkpoint tidak lengkap atau berubah')
+    stamp.write_text(hashlib.sha256(b'keep').hexdigest())
+    assert checkpoint(part, stamp)
     source = src / 'remotion'
     source.mkdir()
     key = fingerprint(source, config)

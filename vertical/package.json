@@ -7,12 +7,12 @@
     "render": "remotion render src/index.ts TutorialExplainer out/raw.mp4"
   },
   "dependencies": {
-    "@remotion/cli": "4.0.550",
+    "@remotion/cli": "4.0.551",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "remotion": "4.0.550",
+    "remotion": "4.0.551",
     "typescript": "7.1.2"
   }
 }

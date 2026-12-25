@@ -24,7 +24,7 @@ Pilih berdasarkan brief dan runtime tersedia. Jika engine yang diminta gagal, la
 
 ## Project dan checkpoint
 
-Periksa `state/manifest.json`, versi, hash browser, kapasitas disk, RAM dan model yang diperlukan sesuai `video_production`. Gunakan `bin/run` atau muat environment di setiap shell. Satu video satu folder. Tiga versi perbandingan adalah varian dari brief yang sama. Ganti slug dan engine sebelum menjalankan blok. Hanya untuk project baru:
+Periksa `state/manifest.json`, versi, hash browser dan model yang diperlukan sesuai `video_production`. Gunakan `bin/run` atau muat environment di setiap shell. Satu video satu folder. Tiga versi perbandingan adalah varian dari brief yang sama. Ganti slug dan engine sebelum menjalankan blok. Hanya untuk project baru:
 
 ```bash
 set -euo pipefail
@@ -45,7 +45,7 @@ Isi `project.json` dengan brief, pilihan engine, format, suara, aset, persetujua
 
 Edit project.json di folder project. Jangan mengubah engine setelah membuat project. Gunakan slug yang sama dengan nama folder, language sesuai bahasa narasi, workers 1, revision r01, r02, dan seterusnya. Simpan versi runtime di runtimeVersion bila dependency berubah tanpa lockfile.
 
-- Landscape: format landscape, width 1280, height 720. Vertical: format vertical, width 720, height 1280. Full HD 1920×1080 atau 1080×1920 hanya bila diminta dan kapasitas memadai. Ruang desain internal tetap Full HD.
+- Landscape: format landscape, width 1280, height 720. Vertical: format vertical, width 720, height 1280. Full HD 1920×1080 atau 1080×1920 hanya bila diminta setelah benchmark. Ruang desain internal tetap Full HD.
 - fps 24, maksimal 30. HyperFrames dan compare: gunakan 24, 25 atau 30. duration dalam detik, frame dibulatkan sekali. Sesuaikan akhir narasi, jeda dan master hingga selisih maksimal satu frame. Jangan meregangkan caption untuk mengejar target.
 - 15–60 detik: satu tujuan, bukti hasil, satu penutup. 1–3 menit: pecah menjadi pertanyaan dan demonstrasi. 3–10 menit atau lebih: bagi per bab, tentukan bukti visual per ide, kembalikan konteks setelah perpindahan bab. segmentSeconds 30 untuk cache, bukan panjang adegan. Batas segmen tidak boleh memicu transisi.
 - normalize true untuk campuran baru. false hanya untuk master yang levelnya harus dipertahankan. Untuk contoh Audacity asli gunakan 1920×1080, 30 fps, 60 detik, normalize false.
@@ -102,7 +102,7 @@ Contoh internet: ikuti permintaan dari HP menuju router, DNS dan server. Perbesa
 
 ## Eksekusi dan QA
 
-Ganti demo-audio dengan slug aktual pada setiap blok. Cek disk, RAM, cgroup dan swap sesuai video_production. Sisakan 5 GiB setelah estimasi source, cache, salinan sementara dan hasil. Di bawah 1 GiB cek ulang tiga kali per 30 detik, lakukan satu still dulu. Hanya uji kecil satu engine ≤10 detik jika aman dan minimal 512 MiB. Tunda produksi bila RAM tidak pulih. Hindari Whisper, browser lain dan encode berat bersamaan.
+Ganti demo-audio dengan slug aktual pada setiap blok. Metrik VM opsional, hanya untuk laporan. Mulai tanpa ambang RAM, swap, CPU atau disk. Jangan menunggu atau menghentikan proses berdasarkan metrik tersebut. Hindari Whisper, browser lain dan encode berat bersamaan.
 
 ```bash
 set -euo pipefail
@@ -120,7 +120,7 @@ bash "$P/projects/demo-audio/render.sh" render
 
 Untuk Remotion landscape, bundle yang sama dipakai lintas segmen, preview dan ekspor bila input visual cocok. Catat bundleSeconds (pembuatan atau verifikasi), bundleReused (null bila semua segmen tersedia), visualEncodeSeconds (render dan encode bersama). Jangan menambahkan angka ini lagi ke seconds. Jika cache bundle rusak, arsipkan folder work/bundle-<hash> dan file .sha256 pasangannya sebelum mencoba lagi. Jangan membagikan cache.
 
-Jika terputus, ulangi perintah. Segmen di work diperiksa dengan SHA-256. Source, config visual, browser atau lockfile berubah: buat cache baru. Perubahan audio saja tidak menggugurkan visual. Pipeline merender tanpa audio, menggabungkan video tanpa encoding ulang, lalu memasang AAC 192 kbps yang sama. Revisi ekspor yang sudah ada memerlukan revision baru. Jangan menghapus cache atau backup tanpa izin.
+Jika terputus, ulangi perintah. Segmen di work diperiksa dengan SHA-256. Bila satu pasangan MP4 dan .sha256 rusak atau tidak lengkap, catat lokasi dan arsipkan pasangan itu saja di luar cache sebelum mengulang. Jangan mengubah segmen valid. Source, config visual, browser atau lockfile berubah: buat cache baru. Perubahan audio saja tidak menggugurkan visual. Pipeline merender tanpa audio, menggabungkan video tanpa encoding ulang, lalu memasang AAC 192 kbps yang sama. Revisi ekspor yang sudah ada memerlukan revision baru. Jangan menghapus cache atau backup tanpa izin.
 
 ```bash
 set -euo pipefail
@@ -128,7 +128,7 @@ source "$HOME/workspace/production-video/config/production.env"
 bash "$P/projects/demo-audio/render.sh" check
 ```
 
-Catat hash master dari benchmark.json untuk perbandingan lintas engine. Pisahkan waitSeconds dari waktu proses. qaSeconds mencatat QA otomatis setelah muxing, bukan waktu menonton. visualEncodeSeconds mencakup seluruh proses CLI visual termasuk startup dan encoding, bukan pengukuran encoder terpisah. Di Linux maxChildRssMiB adalah RSS maksimum satu proses anak, bukan total RAM seluruh job. Bedakan render ulang setelah penundaan RAM dari resume segmen (reused > 0). Periksa exports/<revision>/qa-*/qa.json, qa.md, contact sheet JPG dan benchmark.json saat render. QA memeriksa decode, frame, sinkronisasi, FastStart, H.264 yuv420p BT.709, AAC stereo 48 kHz, level dan hash audio. Periksa manual setiap freeze ≥3 detik dan hitam ≥0,25 detik di review. Koreksi jika tidak disengaja. Gerakan progress bisa menyamarkan adegan statis. Contact sheet bukan pengganti review seluruh adegan. Laporkan waktu render aktual, frame yang dipakai ulang, RAM dan keterbatasan pengukuran. Jangan menganggap uji singkat sebagai bukti performa durasi panjang.
+Catat hash master dari benchmark.json untuk perbandingan lintas engine. qaSeconds mencatat QA otomatis setelah muxing, bukan waktu menonton. visualEncodeSeconds mencakup seluruh proses CLI visual termasuk startup dan encoding, bukan pengukuran encoder terpisah. Di Linux maxChildRssMiB adalah RSS maksimum satu proses anak, bukan total RAM seluruh job. Bedakan render baru dari resume segmen (reused > 0). Periksa exports/<revision>/qa-*/qa.json, qa.md, contact sheet JPG dan benchmark.json saat render. QA memeriksa decode, frame, sinkronisasi, FastStart, H.264 yuv420p BT.709, AAC stereo 48 kHz, level dan hash audio. Periksa manual setiap freeze ≥3 detik dan hitam ≥0,25 detik di review. Koreksi jika tidak disengaja. Gerakan progress bisa menyamarkan adegan statis. Contact sheet bukan pengganti review seluruh adegan. Laporkan waktu render aktual, frame yang dipakai ulang, RAM bila tersedia dan keterbatasan pengukuran. Jangan menganggap uji singkat sebagai bukti performa durasi panjang.
 
 Script memeriksa codec, resolusi, fps, durasi, jumlah frame, decode dan kesamaan audio antarversi. Jika gagal, perbaiki sumber masalah lalu uji ulang. Laporkan file, engine, ukuran, waktu render aktual dan bagian yang belum terverifikasi. Salin hanya hasil yang diminta ke `~/workspace/your_files/<slug>/`. Simpan source, master, revisi dan preview di project. Jangan sertakan credential, dependency atau input pribadi dalam ZIP tanpa persetujuan.
 
@@ -138,4 +138,4 @@ Tidak ada connector wajib. Gunakan `spoken_audio` hanya dengan izin pengguna. El
 
 ## Alternatives for better results
 
-Jika Tiny salah mengenali istilah teknis, koreksi berdasarkan rekaman atau gunakan model lokal teruji saat RAM cukup. Bila ingin UI sesuai aplikasi asli, gunakan rekaman layar yang diizinkan. Jika runtime tidak tersedia, berikan naskah atau storyboard dan laporkan prasyarat yang belum terpenuhi.
+Jika Tiny salah mengenali istilah teknis, koreksi berdasarkan rekaman atau gunakan model lokal teruji. Bila ingin UI sesuai aplikasi asli, gunakan rekaman layar yang diizinkan. Jika runtime tidak tersedia, berikan naskah atau storyboard dan laporkan prasyarat yang belum terpenuhi.

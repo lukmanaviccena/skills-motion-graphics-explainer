@@ -43,23 +43,30 @@ def settings(c):
 
 
 def resources():
-    require(shutil.disk_usage(ROOT).free >= 5 * 1024**3, 'Disk tersisa kurang dari 5 GiB')
+    try:
+        return memory_sample()
+    except (OSError, KeyError, ValueError):
+        return None
+
+def child_rss():
+    if sys.platform == 'linux':
+        try:
+            import resource
+            return resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024
+        except (ImportError, AttributeError, OSError, ValueError):
+            return None
+
+def memory_sample():
     if not Path('/proc/meminfo').exists():
         return None
     mem = {k: int(v) // 1024 for k, v in re.findall(r'^(\w+):\s+(\d+)', Path('/proc/meminfo').read_text(), re.M)}
     available = mem['MemAvailable']
-    require(not mem['SwapTotal'] or mem['SwapFree'] >= 150, 'Swap tersisa kurang dari 150 MiB')
     base = Path('/sys/fs/cgroup')
-    if (base / 'memory.swap.max').exists():
-        limit = (base / 'memory.swap.max').read_text().strip()
-        if limit.isdigit() and int(limit):
-            require(int(limit) - int((base / 'memory.swap.current').read_text()) >= 150 * 1024**2, 'Swap cgroup kurang dari 150 MiB')
     for limit, used in [('memory.max', 'memory.current'), ('memory/memory.limit_in_bytes', 'memory/memory.usage_in_bytes')]:
         if (base / limit).exists():
             cap = (base / limit).read_text().strip()
             if cap.isdigit():
                 available = min(available, (int(cap) - int((base / used).read_text())) // 1024**2)
-    require(available >= 100, 'RAM kritis, pekerjaan dihentikan')
     return available
 
 
@@ -81,6 +88,13 @@ def fingerprint(src, profile):
     return key.hexdigest()
 
 
+def checkpoint(path, stamp):
+    if not os.path.lexists(path) and not os.path.lexists(stamp):
+        return False
+    require(not path.is_symlink() and not stamp.is_symlink() and path.is_file() and stamp.is_file()
+            and stamp.read_bytes() == digest(path).encode(), f'Arsipkan pasangan checkpoint rusak atau tidak lengkap: {path}, {stamp}')
+    return True
+
 def segment_ok(path, width, height, fps, count):
     streams = probe(path, True)
     v = streams[0]
@@ -89,21 +103,7 @@ def segment_ok(path, width, height, fps, count):
             int(v['nb_read_frames']) == count and abs(float(v['duration']) * fps - count) < .05)
 
 
-def wait_ram():
-    start = time.monotonic()
-    time.sleep(30)
-    stats['waitSeconds'] += time.monotonic() - start
-
 def run(cmd, cwd=ROOT, log=None):
-    for retry in range(4):
-        ram = resources()
-        if ram is None:
-            break
-        stats['minMiB'] = min(stats['minMiB'], ram)
-        if ram >= stats['thresholdMiB']:
-            break
-        require(retry < 3, f"RAM efektif {ram} MiB, perlu {stats['thresholdMiB']} MiB. Tunda dan lanjutkan dari checkpoint nanti.")
-        wait_ram()
     with subprocess.Popen(list(map(str, cmd)), cwd=cwd, stderr=log, start_new_session=os.name == 'posix') as proc:
         try:
             while proc.poll() is None:
@@ -112,7 +112,7 @@ def run(cmd, cwd=ROOT, log=None):
                 except subprocess.TimeoutExpired:
                     ram = resources()
                     if ram is not None:
-                        stats['minMiB'] = min(stats['minMiB'], ram)
+                        stats['minMiB'] = min(stats['minMiB'], ram) if stats['minMiB'] is not None else ram
             require(proc.returncode == 0, f'{cmd[0]} gagal ({proc.returncode})')
         except BaseException:
             if proc.poll() is None:
@@ -141,8 +141,8 @@ def remotion_bundle(src, work, profile):
     key = fingerprint(src, profile)
     folder = work / ('bundle-' + key)
     stamp = folder.with_suffix('.sha256')
-    if folder.exists():
-        require(not folder.is_symlink() and (folder / 'index.html').is_file() and stamp.is_file() and
+    if os.path.lexists(folder) or os.path.lexists(stamp):
+        require(not folder.is_symlink() and not stamp.is_symlink() and (folder / 'index.html').is_file() and stamp.is_file() and
                 fingerprint(folder, key) == stamp.read_text(), f'Arsipkan cache bundle rusak beserta .sha256: {folder}')
         return folder, True
     with tempfile.TemporaryDirectory(dir=work) as stage:
@@ -154,7 +154,8 @@ bundle({entryPoint:require('node:path').resolve('index.jsx'),outDir:process.argv
   .catch(err=>{console.error(err);process.exitCode=1});
 """, output], src)
         require((output / 'index.html').is_file() and fingerprint(src, profile) == key, 'Periksa bundle atau perubahan source')
-        stamp.write_text(fingerprint(output, key))
+        with stamp.open('x') as checksum:
+            checksum.write(fingerprint(output, key))
         output.rename(folder)
     return folder, False
 
@@ -241,16 +242,8 @@ def main():
         require(not any(f.exists() for f in files), 'Ekspor sudah ada. Naikkan revision atau pilih check.')
     start_time = time.monotonic()
     ram = resources()
-    stats.update(waitSeconds=0, initialMiB=ram, minMiB=ram, engines={}, thresholdMiB=512 if preview else 1024)
-    if preview and ram is not None and ram < 1024:
-        for _ in range(3):
-            wait_ram()
-            ram = resources()
-            stats['minMiB'] = min(stats['minMiB'], ram)
-            if ram >= 1024:
-                break
-        require(ram >= 1024 or (count <= 10 * fps and len(engines) == 1), 'RAM rendah. Uji satu engine maksimal 10 detik.')
-    report = out / time.strftime('qa-%Y%m%d-%H%M%S')
+    stats.update(initialMiB=ram, minMiB=ram, engines={})
+    report = out / (time.strftime('qa-%Y%m%d-%H%M%S-') + str(time.time_ns()))
     qa = [sys.executable, 'check.py', '--size', f'{w}x{h}', '--seconds', f'{count}/{fps}', '--fps', fps, '--report', report]
     if silent:
         qa.append('--visual-only')
@@ -287,7 +280,6 @@ def main():
             listing = temp / (engine + '.txt')
             lists.append(listing)
             began = time.monotonic()
-            waited = stats['waitSeconds']
             rendered = 0
             bundle = reused_bundle = None
             bundle_seconds = visual_seconds = 0
@@ -296,27 +288,27 @@ def main():
                     end = min(stop, start + step)
                     path = cache / f'{start}-{end}.mp4'
                     stamp = path.with_suffix('.sha256')
-                    if not (stamp.exists() and path.exists() and digest(path) == stamp.read_text()):
+                    if not checkpoint(path, stamp):
                         with tempfile.TemporaryDirectory(dir=work) as part:
                             tmp = Path(part)
                             video = tmp / 'part.mp4'
                             print(engine, start, end, flush=True)
                             if engine == 'remotion' and bundle is None:
-                                clock = time.monotonic() - stats['waitSeconds']
+                                clock = time.monotonic()
                                 bundle, reused_bundle = remotion_bundle(src, work, profile[2:4] + profile[5:])
-                                bundle_seconds = time.monotonic() - stats['waitSeconds'] - clock
-                            clock = time.monotonic() - stats['waitSeconds']
+                                bundle_seconds = time.monotonic() - clock
+                            clock = time.monotonic()
                             visual(engine, src, tmp, video, w, h, fps, frames, start, end, bundle)
-                            visual_seconds += time.monotonic() - stats['waitSeconds'] - clock
+                            visual_seconds += time.monotonic() - clock
                             require(segment_ok(video, w, h, fps, end - start), f'Segmen gagal: {engine} {start}:{end}')
-                            video.replace(path)
-                            stamp.write_text(digest(path))
+                            os.link(video, path)
+                            with stamp.open('x') as checksum:
+                                checksum.write(digest(path))
                             rendered += end - start
                     f.write(f"file '../{path.relative_to(work).as_posix()}'\n")
             elapsed = time.monotonic() - began
-            wait = stats['waitSeconds'] - waited
             stats['engines'][engine] = dict(rendered=rendered, reused=count - rendered, seconds=elapsed,
-                waitSeconds=wait, visualEncodeSeconds=visual_seconds, renderFPS=rendered / (elapsed - wait) if rendered else None)
+                visualEncodeSeconds=visual_seconds, renderFPS=rendered / elapsed if rendered else None)
             if engine == 'remotion':
                 stats['engines'][engine].update(bundleSeconds=bundle_seconds, bundleReused=reused_bundle)
         sound = temp / 'master.m4a'
@@ -336,16 +328,14 @@ def main():
         for listing, file in zip(lists, staged):
             run([*FF, '-v', 'error', '-f', 'concat', '-safe', 0, '-i', listing, *mapping,
                  '-c', 'copy', '-bsf:v', 'h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1', '-movflags', '+faststart', file])
-        qa_start = time.monotonic() - stats['waitSeconds']
+        qa_start = time.monotonic()
         run([*qa, *staged])
-        stats['qaSeconds'] = time.monotonic() - stats['waitSeconds'] - qa_start
+        stats['qaSeconds'] = time.monotonic() - qa_start
         stats['seconds'] = time.monotonic() - start_time
-        if sys.platform == 'linux':
-            import resource
-            stats['maxChildRssMiB'] = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024
+        stats['maxChildRssMiB'] = child_rss()
         (report / 'benchmark.json').write_text(json.dumps(stats, indent=2))
         with (report / 'qa.md').open('a', encoding='utf8') as md:
-            print(f"\n## Benchmark\nTotal {stats['seconds']:.2f} s, termasuk tunggu RAM {stats['waitSeconds']:.2f} s. Minimum RAM tersedia: {stats['minMiB'] if stats['minMiB'] is not None else 'tidak diukur'} (MiB).", file=md)
+            print(f"\n## Benchmark\nTotal {stats['seconds']:.2f} s. Minimum RAM tersedia: {stats['minMiB'] if stats['minMiB'] is not None else 'tidak diukur'} (MiB).", file=md)
             for name, rec in stats['engines'].items():
                 speed = 'cache' if not rec['rendered'] else f"{rec['renderFPS']:.2f} fps"
                 if name == 'remotion':
