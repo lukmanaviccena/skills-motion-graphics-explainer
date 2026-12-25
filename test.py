@@ -99,7 +99,11 @@ with tempfile.TemporaryDirectory() as temp:
     assert not faststart(p) and key != fingerprint(src, config)
 
 sample = json.loads((root / 'template/remotion/timing.json').read_text(encoding='utf8'))
-assert all(0 <= t < 60 for row in sample['lines'] for t, _ in row)
+assert len(sample['lines']) == 40 and all(2 <= len(row) <= 5 for row in sample['lines'])
+words = [t for row in sample['lines'] for t, _ in row]
+assert len(words) == 148 and words == sorted(words) and 0 <= words[0] < words[-1] < 60
+assert sample['demo'][1] + sample['demoDur'] <= sample['cues']['59.84'] == 52.625
+assert not any(d <= t < d + sample['demoDur'] for d in sample['demo'] for t in words)
 subprocess.run(['node', '--check', root / 'template/canvas/render.mjs'], check=True)
 subprocess.run(['node', '-e', """
 const vm=require('node:vm'), assert=require('node:assert/strict');
@@ -108,10 +112,28 @@ const data={demo:[48.179,51.508],demoDur:1.479,cues:{56:49.748,59.84:54.334},lin
 const ctx={measureText:()=>({width:100})}, labels=[];
 const scope={data,ctx,lime:1,paper:2,txt:s=>labels.push(s)};
 vm.runInNewContext(source+'; subtitles(49.6);subtitles(49.7);subtitles(52.95);',scope);
-assert.equal(labels.length,2);
+assert.deepEqual(labels,[]);
+data.lines=[[[53,'Lanjut']]];
+vm.runInNewContext('subtitles(53.1)',scope);
+assert.deepEqual(labels,['Lanjut']);
 assert.equal(vm.runInNewContext('starts[10]',scope),54.334);
 assert.equal(vm.runInNewContext('switchAt',scope),49.748);
 data.demoDur=2;
 assert.throws(()=>vm.runInNewContext(source,{data}),/demoDur/);
 """, root / 'template/canvas/scenes.js'], check=True)
-print('OK: PCM Whisper, demo Canvas, shell, konfigurasi, rentang frame, FastStart, cache, timing')
+subprocess.run(['node', '-e', """
+const vm=require('node:vm'), assert=require('node:assert/strict'), fs=require('node:fs');
+const src=fs.readFileSync(process.argv[1], 'utf8');
+const timing=src.slice(src.indexOf('const demoDur'), src.indexOf('const clamp'));
+const data=JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const read=()=>vm.runInNewContext(timing+'; A', {data});
+assert.equal(read().switchAt, 49.56);
+data.cues[45.96]=39.5;
+assert.equal(read().slider, 39.5);
+data.cues[47.06]=39;
+assert.throws(read, /urutan/);
+data.cues[47.06]=40.474;
+data.cues[56]=51.5;
+assert.throws(read, /demoDur/);
+""", root / 'template/remotion/index.jsx', root / 'template/remotion/timing.json'], check=True)
+print('OK: PCM Whisper, demo Canvas/Remotion, shell, konfigurasi, rentang frame, FastStart, cache, timing')
